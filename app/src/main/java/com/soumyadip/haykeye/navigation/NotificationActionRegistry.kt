@@ -30,18 +30,12 @@ object NotificationActionRegistry {
     fun getPendingIntent(message: UrgentMessage): PendingIntent? {
         // 1. Try exact dedupKey match first
         if (message.dedupKey.isNotBlank()) {
-            val exactIntent = pendingIntentsByDedupKey[message.dedupKey]
-            if (exactIntent != null) return exactIntent
+            pendingIntentsByDedupKey[message.dedupKey]?.let { return it }
         }
 
         // 2. Fallback to active notification for provider + senderName
         val providerSenderKey = buildProviderSenderKey(message.provider, message.senderName)
         return pendingIntentsByProviderAndSender[providerSenderKey]
-    }
-
-    fun getPendingIntentByDedupKey(dedupKey: String): PendingIntent? {
-        if (dedupKey.isBlank()) return null
-        return pendingIntentsByDedupKey[dedupKey]
     }
 
     fun clear() {

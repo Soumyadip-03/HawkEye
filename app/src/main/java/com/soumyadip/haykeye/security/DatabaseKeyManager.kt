@@ -6,8 +6,10 @@ import android.util.Base64
 import android.util.Log
 import java.security.SecureRandom
 
+class DatabaseLockedException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
 class DatabaseKeyManager(
-    context: Context,
+    private val context: Context,
     private val keystoreManager: KeystoreManager = KeystoreManager(),
 ) {
 
@@ -21,14 +23,22 @@ class DatabaseKeyManager(
         val ivBase64 = prefs.getString(KEY_PASSPHRASE_IV, null)
 
         if (!encryptedBase64.isNullOrBlank() && !ivBase64.isNullOrBlank()) {
+            val encryptedData = Base64.decode(encryptedBase64, Base64.NO_WRAP)
+            val iv = Base64.decode(ivBase64, Base64.NO_WRAP)
             try {
-                val encryptedData = Base64.decode(encryptedBase64, Base64.NO_WRAP)
-                val iv = Base64.decode(ivBase64, Base64.NO_WRAP)
                 return keystoreManager.decryptPassphrase(encryptedData, iv)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to decrypt existing database passphrase from Keystore: ${e.message}")
-                throw IllegalStateException("Database encryption passphrase cannot be decrypted. Key material may be corrupted or lost.", e)
+                throw DatabaseLockedException("Database encryption passphrase cannot be decrypted. Key material may be corrupted, or Keystore is locked.", e)
             }
+        }
+
+        // CRITICAL SAFETY CHECK: If the database already exists, we MUST NOT generate a new password.
+        // Generating a new password will cause SQLCipher to fail decryption, which triggers
+        // the DefaultDatabaseErrorHandler to permanently delete the user's database.
+        val dbFile = context.getDatabasePath("haykeye_database")
+        if (dbFile.exists() && dbFile.length() > 0L) {
+            throw DatabaseLockedException("Fatal safety check: The database exists, but the encryption passphrase is missing from SharedPreferences. Generating a new key is blocked to prevent data loss.")
         }
 
         // Generate a new 256-bit (32 byte) secure random passphrase
@@ -47,10 +57,6 @@ class DatabaseKeyManager(
             Log.e(TAG, "Failed to encrypt and store database passphrase with Keystore: ${e.message}")
             throw IllegalStateException("Failed to securely store database encryption key.", e)
         }
-    }
-
-    fun hasStoredPassphrase(): Boolean {
-        return !prefs.getString(KEY_ENCRYPTED_PASSPHRASE, null).isNullOrBlank()
     }
 
     companion object {

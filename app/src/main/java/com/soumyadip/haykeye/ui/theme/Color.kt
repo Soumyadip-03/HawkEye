@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.Color
 val PureBlackBackground = Color(0xFF000000)
 val DarkSurface = Color(0xFF121212)
 val DarkSurfaceVariant = Color(0xFF1E1E1E)
-val DarkBorder = Color(0xFF2C2C2C)
 
 // Electric Blue Accents
 val ElectricBluePrimary = Color(0xFF3B82F6)
@@ -21,7 +20,6 @@ val TextSecondaryDark = Color(0xFFA1A1AA)
 val LightBeigeBackground = Color(0xFFFBF9F5)
 val LightSurface = Color(0xFFFFFFFF)
 val LightSurfaceVariant = Color(0xFFF3EFE6)
-val LightBorder = Color(0xFFE5E0D8)
 
 // Text Colors Light
 val TextPrimaryLight = Color(0xFF18181B)

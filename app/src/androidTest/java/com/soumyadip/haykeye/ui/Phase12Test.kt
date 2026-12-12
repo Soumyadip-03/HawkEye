@@ -92,6 +92,7 @@ class Phase12Test {
             preview = "Old Msg",
             fullText = "Old Msg",
             timestamp = tenDaysAgo,
+            expiresAtMillis = tenDaysAgo, // Already expired
             dedupKey = "W||Old|$tenDaysAgo|Old",
         )
         val newMsg = UrgentMessage(
@@ -100,15 +101,15 @@ class Phase12Test {
             preview = "New Msg",
             fullText = "New Msg",
             timestamp = now,
+            expiresAtMillis = now + (5L * 24 * 60 * 60 * 1000L), // Expires in future
             dedupKey = "W||New|$now|New",
         )
 
         dao.insertMessage(oldMsg)
         dao.insertMessage(newMsg)
 
-        // 5-day retention cutoff
-        val cutoff = now - (5L * 24 * 60 * 60 * 1000L)
-        val deleted = dao.deleteOlderThan(cutoff)
+        // Delete expired messages
+        val deleted = dao.deleteExpiredMessages(now)
 
         assertEquals(1, deleted)
         val remaining = dao.getAllMessages().first()

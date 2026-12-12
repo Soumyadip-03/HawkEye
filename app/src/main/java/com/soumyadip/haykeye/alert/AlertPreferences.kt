@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.media.RingtoneManager
 import android.net.Uri
+import androidx.core.net.toUri
 
 class AlertPreferences(context: Context) {
 
@@ -16,7 +17,7 @@ class AlertPreferences(context: Context) {
         val uriString = prefs.getString(KEY_RINGTONE_URI, null)
         if (!uriString.isNullOrBlank()) {
             try {
-                val uri = Uri.parse(uriString)
+                val uri = uriString.toUri()
                 if (isUriValid(context, uri)) {
                     return uri
                 }

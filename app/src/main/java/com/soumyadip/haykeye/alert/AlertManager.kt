@@ -14,6 +14,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.soumyadip.haykeye.MainActivity
+import com.soumyadip.haykeye.R
 import com.soumyadip.haykeye.data.UrgentMessage
 
 object AlertManager {
@@ -48,7 +49,6 @@ object AlertManager {
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
                 description = "High importance alerts when an urgent message is detected"
-                // Set channel sound to null so the OS doesn't play a second default sound
                 setSound(null, null)
                 enableVibration(true)
             }
@@ -97,7 +97,7 @@ object AlertManager {
             )
 
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_notify_error)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle("Haykeye Urgent Alert")
                 .setContentText("A new urgent message was detected from ${message.provider}.")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)

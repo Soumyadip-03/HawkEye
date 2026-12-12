@@ -230,7 +230,7 @@ class UrgentMessageDaoTest {
             v1Db.close()
 
             val migratedDb = Room.databaseBuilder(context, AppDatabase::class.java, testMigrationDbName)
-                .addMigrations(AppDatabase.MIGRATION_1_2)
+                .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
                 .build()
 
             val migratedDao = migratedDb.urgentMessageDao()

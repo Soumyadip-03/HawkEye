@@ -1,6 +1,7 @@
 package com.soumyadip.haykeye.security
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase as AndroidSQLiteDatabase
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,6 +28,9 @@ class DatabaseSecurityTest {
 
     @Before
     fun setUp() {
+        try {
+            System.loadLibrary("sqlcipher")
+        } catch (_: Throwable) {}
         context = InstrumentationRegistry.getInstrumentation().targetContext
         context.deleteDatabase(testDbName)
     }
@@ -64,7 +68,6 @@ class DatabaseSecurityTest {
 
     @Test
     fun testOpeningDatabaseWithWrongKeyFails() = runBlocking {
-        // Step 1: Create database with correct passphrase
         val factory1 = SupportOpenHelperFactory(correctPassphrase)
         val db1 = Room.databaseBuilder(context, AppDatabase::class.java, testDbName)
             .openHelperFactory(factory1)
@@ -81,7 +84,6 @@ class DatabaseSecurityTest {
         )
         db1.close()
 
-        // Step 2: Attempt to open the encrypted database with wrong passphrase
         var failed = false
         try {
             val factory2 = SupportOpenHelperFactory(wrongPassphrase)
@@ -89,7 +91,6 @@ class DatabaseSecurityTest {
                 .openHelperFactory(factory2)
                 .build()
 
-            // Trigger database open
             db2.urgentMessageDao().getAllMessages().first()
             db2.close()
         } catch (_: Exception) {
@@ -105,27 +106,30 @@ class DatabaseSecurityTest {
         context.deleteDatabase(migrationDbName)
 
         try {
-            // Step 1: Create a plain unencrypted Room database and insert test records
-            val plainDb = Room.databaseBuilder(context, AppDatabase::class.java, migrationDbName).build()
-            val plainDao = plainDb.urgentMessageDao()
-
-            val msg1 = UrgentMessage(
-                provider = "WhatsApp",
-                senderName = "Alice",
-                preview = "Msg 1",
-                fullText = "Msg 1",
-                timestamp = 1000L,
+            // Step 1: Create a plain unencrypted SQLite database and insert test records
+            val plainDbFile = context.getDatabasePath(migrationDbName)
+            val plainDb = AndroidSQLiteDatabase.openOrCreateDatabase(plainDbFile, null)
+            plainDb.execSQL("PRAGMA user_version = 3;")
+            plainDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS urgent_messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    provider TEXT NOT NULL,
+                    senderName TEXT NOT NULL,
+                    groupName TEXT,
+                    preview TEXT NOT NULL,
+                    fullText TEXT NOT NULL,
+                    timestamp INTEGER NOT NULL,
+                    isRead INTEGER NOT NULL,
+                    wasMentioned INTEGER NOT NULL,
+                    dedupKey TEXT NOT NULL
+                );
+                """.trimIndent(),
             )
-            val msg2 = UrgentMessage(
-                provider = "Gmail",
-                senderName = "Bob",
-                preview = "Msg 2",
-                fullText = "Msg 2",
-                timestamp = 2000L,
-            )
+            plainDb.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_urgent_messages_dedupKey ON urgent_messages(dedupKey);")
 
-            plainDao.insertMessage(msg1)
-            plainDao.insertMessage(msg2)
+            plainDb.execSQL("INSERT INTO urgent_messages VALUES (1, 'WhatsApp', 'Alice', NULL, 'Msg 1', 'Msg 1', 1000, 0, 0, 'WhatsApp||Alice|1000|Msg 1');")
+            plainDb.execSQL("INSERT INTO urgent_messages VALUES (2, 'Gmail', 'Bob', NULL, 'Msg 2', 'Msg 2', 2000, 0, 0, 'Gmail||Bob|2000|Msg 2');")
             plainDb.close()
 
             // Verify database is plaintext
@@ -138,7 +142,7 @@ class DatabaseSecurityTest {
             // Database should no longer be plaintext
             assertFalse(DatabaseMigrator.isDatabasePlaintext(context, migrationDbName))
 
-            // Step 3: Open migrated database with SQLCipher SupportOpenHelperFactory and verify data
+            // Step 3: Open migrated database with Room using SupportOpenHelperFactory(correctPassphrase) and verify data
             val factory = SupportOpenHelperFactory(correctPassphrase)
             val encryptedDb = Room.databaseBuilder(context, AppDatabase::class.java, migrationDbName)
                 .openHelperFactory(factory)

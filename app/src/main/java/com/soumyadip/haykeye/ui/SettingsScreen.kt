@@ -70,7 +70,7 @@ fun SettingsScreen(
 
     var config by remember { mutableStateOf(configRepo.getConfig()) }
     var dbSizeText by remember { mutableStateOf("Calculating...") }
-    var showClearAllDialog by remember { mutableStateOf(false) }
+    var showClearAllDialog by remember { mutableStateOf(value = false) }
 
     var customKeywordsText by remember { mutableStateOf(config.customKeywords.joinToString(", ")) }
     var heuristicsEnabled by remember { mutableStateOf(config.enableTextHeuristics) }
@@ -335,7 +335,7 @@ fun SettingsScreen(
                             value = customKeywordsText,
                             onValueChange = {
                                 customKeywordsText = it
-                                val newKeywords = it.split(",").map { kw -> kw.trim() }.filter { kw -> kw.isNotBlank() }.toSet()
+                                val newKeywords = it.split(",").asSequence().map { kw -> kw.trim() }.filter { kw -> kw.isNotBlank() }.toSet()
                                 config = config.copy(customKeywords = newKeywords)
                                 configRepo.saveConfig(config)
                             },

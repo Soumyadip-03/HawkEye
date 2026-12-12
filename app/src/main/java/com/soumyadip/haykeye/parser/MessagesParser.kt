@@ -5,12 +5,6 @@ import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import com.soumyadip.haykeye.data.UrgentMessage
 
-/**
- * Parser for Google Messages notifications.
- *
- * Extracts individual SMS/MMS/RCS messages, sender information, conversation titles,
- * and timestamps using MessagingStyle when available.
- */
 object MessagesParser {
 
     private const val PACKAGE_MESSAGES = "com.google.android.apps.messaging"
@@ -37,14 +31,15 @@ object MessagesParser {
         val provider = "Google Messages"
         val parsedMessages = mutableListOf<UrgentMessage>()
 
-        // 1. Prefer MessagingStyle
         val messagingStyle = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification)
         if ((messagingStyle != null) && messagingStyle.messages.isNotEmpty()) {
             val isGroup = messagingStyle.isGroupConversation || extras.getBoolean("android.isGroupConversation")
-            val groupName = if (isGroup) {
+            val rawGroupName = if (isGroup) {
                 messagingStyle.conversationTitle?.toString()
                     ?: extras.getCharSequence(NotificationCompat.EXTRA_CONVERSATION_TITLE)?.toString()
             } else null
+
+            val groupName = WhatsAppParser.cleanGroupName(rawGroupName)
 
             for (msg in messagingStyle.messages) {
                 val text = msg.text?.toString()?.trim() ?: continue
@@ -56,7 +51,7 @@ object MessagesParser {
                     ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
                     ?: "Unknown"
 
-                val timestamp = if (msg.timestamp > 0) msg.timestamp else sbn.postTime
+                val timestamp = TimestampNormalizer.normalize(msg.timestamp, sbn.postTime)
                 val preview = if (text.length > 100) text.take(100) + "..." else text
                 val dedupKey = "$provider|${groupName ?: ""}|$senderName|$timestamp|$text"
 
@@ -77,7 +72,6 @@ object MessagesParser {
             return parsedMessages
         }
 
-        // 2. Fallback for flat extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim()
 
@@ -85,7 +79,7 @@ object MessagesParser {
             return emptyList()
         }
 
-        val timestamp = sbn.postTime
+        val timestamp = TimestampNormalizer.normalize(0L, sbn.postTime)
         val preview = if (text.length > 100) text.take(100) + "..." else text
         val dedupKey = "$provider||$title|$timestamp|$text"
 

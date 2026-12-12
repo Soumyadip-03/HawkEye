@@ -31,8 +31,8 @@ interface UrgentMessageDao {
     @Query("DELETE FROM urgent_messages WHERE isRead = 1")
     suspend fun deleteReadMessages(): Int
 
-    @Query("DELETE FROM urgent_messages WHERE timestamp < :cutoffTimestamp")
-    suspend fun deleteOlderThan(cutoffTimestamp: Long): Int
+    @Query("DELETE FROM urgent_messages WHERE expiresAtMillis IS NOT NULL AND expiresAtMillis <= :currentTimeMillis")
+    suspend fun deleteExpiredMessages(currentTimeMillis: Long): Int
 
     @Query("DELETE FROM urgent_messages")
     suspend fun deleteAll(): Int

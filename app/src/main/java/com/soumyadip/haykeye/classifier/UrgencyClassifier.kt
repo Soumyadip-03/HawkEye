@@ -178,5 +178,5 @@ object UrgencyClassifier {
         return ClassificationResult.NOT_URGENT
     }
 
-    private fun isAsciiOnly(text: String): Boolean = text.all { it.code in 0..127 }
+    private fun isAsciiOnly(text: String): Boolean = text.all { (it.code in 0..127) }
 }

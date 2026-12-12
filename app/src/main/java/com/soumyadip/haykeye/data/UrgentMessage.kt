@@ -17,6 +17,8 @@ data class UrgentMessage(
     val preview: String,
     val fullText: String,
     val timestamp: Long,
+    val capturedAtMillis: Long = System.currentTimeMillis(),
+    val expiresAtMillis: Long? = null,
     val isRead: Boolean = false,
     val wasMentioned: Boolean = false,
     val dedupKey: String = "$provider|${groupName ?: ""}|$senderName|$timestamp|$fullText",

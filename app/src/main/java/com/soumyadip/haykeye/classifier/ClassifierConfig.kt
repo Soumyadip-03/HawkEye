@@ -1,9 +1,9 @@
 package com.soumyadip.haykeye.classifier
 
-enum class GroupNoisePolicy(val displayName: String) {
-    MONITOR_NORMALLY("Monitor Normally"),
-    ALERT_ON_MENTION_ONLY("Alert on @Mention Only"),
-    IGNORE_ENTIRELY("Ignore Group Entirely");
+enum class GroupNoisePolicy {
+    MONITOR_NORMALLY,
+    ALERT_ON_MENTION_ONLY,
+    IGNORE_ENTIRELY;
 
     companion object {
         fun fromName(name: String?): GroupNoisePolicy {

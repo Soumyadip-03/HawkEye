@@ -137,15 +137,16 @@ Run host JVM unit tests:
 ```bash
 .\gradlew.bat :app:testDebugUnitTest
 ```
-**Test Result:** **`14 PASSED, 0 FAILED`**
+**Test Result:** **`20 PASSED, 0 FAILED`**
 - Case-insensitive keyword matching.
 - Multilingual keyword matching (Bengali, Hindi, Banglish, Hinglish).
 - Substring match prevention (*"detergent"* vs *"urgent"*).
 - Provider-scoped VIP sender & group matching.
 - Mention signal & text heuristics.
 - Urgent followed by ordinary message in same conversation.
-- Updated `MessagingStyle` buffer handling.
-- Repeated notification update deduplication.
+- Updated `MessagingStyle` buffer handling & stable group title deduplication (`WhatsAppParser.cleanGroupName`).
+- Historical message replay deduplication across 3-message group update notifications.
+- Database migration v2 to v3 duplicate record purging.
 
 ### Instrumented Android On-Device Tests
 
@@ -156,7 +157,7 @@ Run instrumentation tests on a connected device:
 **Verified on realme RMX5030 (`HA7L65PV6DYHPZMB`):**
 - Room DAO CRUD operations.
 - File-backed SQLite database persistence.
-- Room schema migration v1 to v2.
+- Room schema migration v1 ➔ v2 ➔ v3.
 - WhatsApp, Gmail, and Google Messages parsing.
 - Navigation package mapping and safe launch fallback.
 - WorkManager retention rescheduling on boot.

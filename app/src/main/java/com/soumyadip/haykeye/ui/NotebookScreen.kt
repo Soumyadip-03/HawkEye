@@ -1,6 +1,7 @@
 package com.soumyadip.haykeye.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,10 +20,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,12 +48,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.soumyadip.haykeye.R
 import com.soumyadip.haykeye.classifier.ClassifierConfigRepository
 import com.soumyadip.haykeye.data.UrgentMessage
 import com.soumyadip.haykeye.navigation.MessageLauncher
@@ -84,21 +97,22 @@ fun NotebookScreen(
     var config by remember { mutableStateOf(configRepo.getConfig()) }
 
     val allMessages by viewModel.messages.collectAsState()
+    val isDatabaseLocked by viewModel.isDatabaseLocked.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     var selectedTab by remember { mutableStateOf(ProviderTab.ALL) }
-    var showClearReadDialog by remember { mutableStateOf(false) }
+    var showClearReadDialog by remember { mutableStateOf(value = false) }
 
     val filteredMessages = remember(allMessages, selectedTab, searchQuery) {
-        allMessages.filter { msg ->
-            val matchesTab = selectedTab.matches(msg.provider)
+        allMessages.filter {
+            val matchesTab = selectedTab.matches(it.provider)
             val matchesSearch = if (searchQuery.isBlank()) {
                 true
             } else {
                 val q = searchQuery.trim().lowercase()
-                msg.senderName.lowercase().contains(q) ||
-                        (msg.groupName?.lowercase()?.contains(q) == true) ||
-                        msg.preview.lowercase().contains(q) ||
-                        msg.fullText.lowercase().contains(q)
+                it.senderName.lowercase().contains(q) ||
+                        (it.groupName?.lowercase()?.contains(q) == true) ||
+                        it.preview.lowercase().contains(q) ||
+                        it.fullText.lowercase().contains(q)
             }
             matchesTab && matchesSearch
         }
@@ -132,6 +146,32 @@ fun NotebookScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
+        if (isDatabaseLocked) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Database Locked",
+                        modifier = Modifier.size(64.dp),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        "Database is securely locked.",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "Please unlock your phone to view messages.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            return@Column
+        }
+
         HeaderBar(
             isAccessGranted = isAccessGranted,
             isListeningEnabled = config.isListeningEnabled,
@@ -139,13 +179,12 @@ fun NotebookScreen(
             onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
             onRequestPostNotificationPermission = onRequestPostNotificationPermission,
             onOpenSettingsScreen = onOpenSettingsScreen,
-            onClearReadClicked = { showClearReadDialog = true },
-            onToggleListeningEnabled = {
-                val updated = config.copy(isListeningEnabled = !config.isListeningEnabled)
-                config = updated
-                configRepo.saveConfig(updated)
-            },
-        )
+            onClearReadClicked = { showClearReadDialog = true }
+        ) {
+            val updated = config.copy(isListeningEnabled = !config.isListeningEnabled)
+            config = updated
+            configRepo.saveConfig(updated)
+        }
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -157,7 +196,11 @@ fun NotebookScreen(
             trailingIcon = {
                 if (searchQuery.isNotBlank()) {
                     IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                        Text("✖", fontSize = 12.sp)
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Clear Search",
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
             },
@@ -262,22 +305,33 @@ private fun HeaderBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f, fill = false),
             ) {
-                Text(
-                    text = "Haykeye",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
+                Image(
+                    painter = painterResource(id = R.drawable.app_logo),
+                    contentDescription = "Haykeye Logo",
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp)),
                 )
-                Text(
-                    text = "Encrypted Local Notebook",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "Haykeye",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "Encrypted Local Notebook",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -290,14 +344,22 @@ private fun HeaderBar(
                     onClick = onClearReadClicked,
                     modifier = Modifier.size(36.dp),
                 ) {
-                    Text(text = "🧹", fontSize = 16.sp)
+                    Icon(
+                        imageVector = Icons.Default.CleaningServices,
+                        contentDescription = "Clear Read Messages",
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
 
                 IconButton(
                     onClick = onOpenSettingsScreen,
                     modifier = Modifier.size(36.dp),
                 ) {
-                    Text(text = "⚙️", fontSize = 16.sp)
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Settings",
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
 
                 val statusText = when {
@@ -427,9 +489,12 @@ private fun MessageCard(
             .clickable { isExpanded = !isExpanded },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (message.isRead) MaterialTheme.colorScheme.surface.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surface,
+            containerColor = if (message.isRead) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surface,
         ),
-        border = BorderStroke(1.dp, if (message.isRead) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.primaryContainer),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (message.isRead) Color.Transparent else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+        ),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -445,13 +510,13 @@ private fun MessageCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = if (message.isRead) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Text(
                             text = message.provider,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = if (message.isRead) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimaryContainer,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                         )
@@ -490,9 +555,10 @@ private fun MessageCard(
                         onClick = onDelete,
                         modifier = Modifier.size(28.dp),
                     ) {
-                        Text(
-                            text = "🗑️",
-                            fontSize = 12.sp,
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete Message",
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -504,14 +570,14 @@ private fun MessageCard(
                 text = message.senderName,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (message.isRead) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
 
             if (!message.groupName.isNullOrBlank()) {
                 Text(
                     text = "Group: ${message.groupName}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = if (message.isRead) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium,
                 )
             }
@@ -521,7 +587,7 @@ private fun MessageCard(
             Text(
                 text = if (isExpanded) message.fullText else message.preview,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (message.isRead) 0.6f else 1.0f),
                 maxLines = if (isExpanded) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -589,7 +655,12 @@ private fun EmptyState(
             modifier = Modifier.size(72.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(text = if (searchQuery.isNotBlank()) "🔍" else "📬", fontSize = 32.sp)
+                Icon(
+                    imageVector = if (searchQuery.isNotBlank()) Icons.Default.Search else Icons.Default.Inbox,
+                    contentDescription = null,
+                    modifier = Modifier.size(36.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
             }
         }
 

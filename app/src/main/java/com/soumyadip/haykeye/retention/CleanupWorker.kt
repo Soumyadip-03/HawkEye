@@ -17,24 +17,25 @@ class CleanupWorker(
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
             val context = applicationContext
+            
+            // Check if retention is disabled completely. Even if it is,
+            // we should not delete any records manually, but we still respect
+            // any existing expiresAtMillis on rows? Wait, if they disabled it,
+            // we just skip the worker completely. Let's keep that logic.
             val configRepo = ClassifierConfigRepository(context)
-            val config = configRepo.getConfig()
-
-            val retentionDays = config.retentionDays
+            val retentionDays = configRepo.getConfig().retentionDays
             if (retentionDays <= 0) {
                 Log.d(TAG, "Database retention is disabled (retentionDays = $retentionDays). Skipping cleanup.")
                 return@withContext Result.success()
             }
 
-            val retentionMillis = retentionDays.toLong() * 24 * 60 * 60 * 1000L
-            val cutoffTimestamp = System.currentTimeMillis() - retentionMillis
-
+            val currentTime = System.currentTimeMillis()
             val dao = AppDatabase.getDatabase(context).urgentMessageDao()
-            val deletedCount = dao.deleteOlderThan(cutoffTimestamp)
+            val deletedCount = dao.deleteExpiredMessages(currentTime)
 
             Log.d(
                 TAG,
-                "Auto-retention cleanup complete: Deleted $deletedCount messages older than $retentionDays days (cutoff: $cutoffTimestamp).",
+                "Auto-retention cleanup complete: Deleted $deletedCount expired messages (currentTime: $currentTime).",
             )
             Result.success()
         } catch (e: Exception) {

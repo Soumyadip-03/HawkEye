@@ -4,7 +4,7 @@ import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -41,25 +41,8 @@ object MessageLauncher {
     }
 
     fun launchSourceApp(context: Context, message: UrgentMessage): LaunchResult {
-        // Priority 1: Original Notification Action (Active Notification ContentIntent)
-        val pendingIntent = NotificationActionRegistry.getPendingIntent(message)
-        if (pendingIntent != null) {
-            val isMediaAction = isMediaViewerIntent(pendingIntent)
-            try {
-                pendingIntent.send(context, 0, null)
-                val result = if (isMediaAction) LaunchResult.MEDIA_VIEWER_ACTION else LaunchResult.EXACT_NOTIFICATION_ACTION
-                Log.d(TAG, "[${message.provider}] Opened destination via active notification PendingIntent (Result: $result).")
-                return result
-            } catch (_: PendingIntent.CanceledException) {
-                Log.w(TAG, "[${message.provider}] Active notification action was canceled/expired. Falling back.")
-                NotificationActionRegistry.unregisterAction(message)
-            } catch (e: Exception) {
-                Log.w(TAG, "[${message.provider}] Failed to send PendingIntent: ${e.message}. Falling back.")
-            }
-        }
-
-        // Priority 2: Provider-Specific Contact / Mapped Deep Link
-        // 2a. Check if user mapped senderName to a verified phone number
+        // Priority 1: Provider-Specific Contact / Mapped Deep Link
+        // Check if user mapped senderName to a verified phone number
         val contactRepo = ContactMappingRepository(context)
         val mappedPhoneNumber = contactRepo.getPhoneNumberForSender(message.senderName)
         if (!mappedPhoneNumber.isNullOrBlank()) {
@@ -79,7 +62,24 @@ object MessageLauncher {
             }
         }
 
-        // 2b. Check if senderName itself is a verified phone number or email address
+        // Priority 2: Original Notification Action (Active Notification ContentIntent)
+        val pendingIntent = NotificationActionRegistry.getPendingIntent(message)
+        if (pendingIntent != null) {
+            val isMediaAction = isMediaViewerIntent(pendingIntent)
+            try {
+                pendingIntent.send(context, 0, null)
+                val result = if (isMediaAction) LaunchResult.MEDIA_VIEWER_ACTION else LaunchResult.EXACT_NOTIFICATION_ACTION
+                Log.d(TAG, "[${message.provider}] Opened destination via active notification PendingIntent (Result: $result).")
+                return result
+            } catch (_: PendingIntent.CanceledException) {
+                Log.w(TAG, "[${message.provider}] Active notification action was canceled/expired. Falling back.")
+                NotificationActionRegistry.unregisterAction(message)
+            } catch (e: Exception) {
+                Log.w(TAG, "[${message.provider}] Failed to send PendingIntent: ${e.message}. Falling back.")
+            }
+        }
+
+        // Priority 3: Check if senderName itself is a verified phone number or email address
         val deepLinkIntent = tryProviderDeepLink(context, message)
         if (deepLinkIntent != null) {
             try {
@@ -92,7 +92,7 @@ object MessageLauncher {
             }
         }
 
-        // Priority 3: Safe App-Level Fallback
+        // Priority 4: Safe App-Level Fallback
         val packageName = getTargetPackageName(message.provider)
             ?: return LaunchResult.FAILED
 
@@ -145,14 +145,14 @@ object MessageLauncher {
 
         return when (provider) {
             "WhatsApp", "WhatsApp Business" -> {
-                val nativeWaUri = Uri.parse("whatsapp://send?phone=$cleanNumber")
+                val nativeWaUri = "whatsapp://send?phone=$cleanNumber".toUri()
                 val nativeIntent = Intent(Intent.ACTION_VIEW, nativeWaUri).apply {
                     setPackage(targetPackage)
                 }
                 if (isIntentResolvable(context, nativeIntent)) nativeIntent else null
             }
             "Google Messages" -> {
-                val smsUri = Uri.parse("smsto:$cleanNumber")
+                val smsUri = "smsto:$cleanNumber".toUri()
                 val smsIntent = Intent(Intent.ACTION_VIEW, smsUri).apply {
                     setPackage(targetPackage)
                 }
@@ -169,7 +169,7 @@ object MessageLauncher {
         when (message.provider) {
             "Google Messages" -> {
                 if (isPhoneNumber(sender)) {
-                    val smsUri = Uri.parse("smsto:$sender")
+                    val smsUri = "smsto:$sender".toUri()
                     val intent = Intent(Intent.ACTION_VIEW, smsUri).apply {
                         setPackage(targetPackage)
                     }
@@ -181,14 +181,14 @@ object MessageLauncher {
                     val cleanNumber = sender.replace("+", "").replace(" ", "").replace("-", "")
 
                     // Try 1: Native WhatsApp custom URI scheme
-                    val nativeWaUri = Uri.parse("whatsapp://send?phone=$cleanNumber")
+                    val nativeWaUri = "whatsapp://send?phone=$cleanNumber".toUri()
                     val nativeIntent = Intent(Intent.ACTION_VIEW, nativeWaUri).apply {
                         setPackage(targetPackage)
                     }
                     if (isIntentResolvable(context, nativeIntent)) return nativeIntent
 
                     // Try 2: Web API deep link format
-                    val waUri = Uri.parse("https://wa.me/$cleanNumber")
+                    val waUri = "https://wa.me/$cleanNumber".toUri()
                     val waIntent = Intent(Intent.ACTION_VIEW, waUri).apply {
                         setPackage(targetPackage)
                     }
@@ -197,7 +197,7 @@ object MessageLauncher {
             }
             "Gmail" -> {
                 if (isEmailAddress(sender)) {
-                    val mailUri = Uri.parse("mailto:$sender")
+                    val mailUri = "mailto:$sender".toUri()
                     val intent = Intent(Intent.ACTION_SENDTO, mailUri).apply {
                         setPackage(targetPackage)
                     }

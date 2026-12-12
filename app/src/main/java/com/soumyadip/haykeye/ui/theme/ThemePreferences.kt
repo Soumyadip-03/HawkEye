@@ -2,11 +2,12 @@ package com.soumyadip.haykeye.ui.theme
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
-enum class AppTheme(val displayName: String) {
-    DARK("Dark"),
-    LIGHT("Light"),
-    SYSTEM("System");
+enum class AppTheme {
+    DARK,
+    LIGHT,
+    SYSTEM;
 
     companion object {
         fun fromName(name: String?): AppTheme {
@@ -28,7 +29,7 @@ class ThemePreferences(context: Context) {
     }
 
     fun saveTheme(theme: AppTheme) {
-        prefs.edit().putString(KEY_THEME_MODE, theme.name).apply()
+        prefs.edit { putString(KEY_THEME_MODE, theme.name) }
     }
 
     companion object {

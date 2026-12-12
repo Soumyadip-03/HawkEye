@@ -2,7 +2,6 @@ package com.soumyadip.haykeye.listener
 
 import android.content.ComponentName
 import android.content.Context
-import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -14,6 +13,7 @@ import com.soumyadip.haykeye.navigation.NotificationActionRegistry
 import com.soumyadip.haykeye.parser.GmailParser
 import com.soumyadip.haykeye.parser.MessagesParser
 import com.soumyadip.haykeye.parser.WhatsAppParser
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,26 +42,36 @@ class NotificationListener : NotificationListenerService() {
         isListenerConnected = false
         Log.w(TAG, "Notification listener disconnected. Requesting system rebind...")
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            try {
-                requestRebind(ComponentName(this, NotificationListener::class.java))
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to request listener rebind: ${e.message}")
-            }
+        try {
+            requestRebind(ComponentName(this, NotificationListener::class.java))
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to request listener rebind: ${e.message}")
         }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         super.onNotificationPosted(sbn)
 
-        val packageName = sbn?.packageName ?: return
-        val providerName = SUPPORTED_PACKAGES[packageName] ?: return
+        val traceId = UUID.randomUUID().toString().take(8)
+        val packageName = sbn?.packageName
+        if (packageName == null) {
+            TraceLogger.log(traceId, "Listener", "Callback received with null packageName. Discarding.")
+            return
+        }
+
+        val providerName = SUPPORTED_PACKAGES[packageName]
+        if (providerName == null) {
+            TraceLogger.log(traceId, "Listener", "Package '$packageName' not supported. Discarding.")
+            return
+        }
 
         val config = configRepository.getConfig()
         if (!config.isListeningEnabled) {
-            Log.d(TAG, "Haykeye notification listener is paused by Master Switch. Skipping message.")
+            TraceLogger.log(traceId, "Listener", "Master listening switch is OFF. Discarding notification.")
             return
         }
+
+        TraceLogger.log(traceId, "Listener", "Callback received from provider '$providerName'. Extracting messages...")
 
         val messages = when (packageName) {
             PACKAGE_WHATSAPP, PACKAGE_WHATSAPP_BUSINESS -> WhatsAppParser.parse(sbn)
@@ -71,8 +81,11 @@ class NotificationListener : NotificationListenerService() {
         }
 
         if (messages.isEmpty()) {
+            TraceLogger.log(traceId, "Parser", "Extracted 0 valid candidate messages. Discarding.")
             return
         }
+
+        TraceLogger.log(traceId, "Parser", "Successfully extracted ${messages.size} candidate message(s).")
 
         val contentIntent = sbn.notification?.contentIntent
 
@@ -82,33 +95,52 @@ class NotificationListener : NotificationListenerService() {
             }
         }
 
-        val dao = AppDatabase.getDatabase(applicationContext).urgentMessageDao()
-
         serviceScope.launch {
-            for (msg in messages) {
-                val classification = UrgencyClassifier.classify(msg, config)
+            try {
+                val dao = AppDatabase.getDatabase(applicationContext).urgentMessageDao()
+                
+                for ((index, msg) in messages.withIndex()) {
+                    val classification = UrgencyClassifier.classify(msg, config)
+                    val keyHash = TraceLogger.hashKey(msg.dedupKey)
 
-                if (classification.isUrgent) {
-                    val insertedId = dao.insertMessage(msg)
-                    if (insertedId != -1L) {
-                        Log.d(
-                            TAG,
-                            "[$providerName] Classification: URGENT (Signal: ${classification.matchedSignal}) from '${msg.senderName}' | Row ID: $insertedId",
-                        )
-                        val savedMessage = msg.copy(id = insertedId)
-                        AlertManager.triggerUrgentAlert(applicationContext, savedMessage)
-                    } else {
-                        Log.d(
-                            TAG,
-                            "[$providerName] Classification: URGENT but skipped duplicate message from '${msg.senderName}'",
-                        )
-                    }
-                } else {
-                    Log.d(
-                        TAG,
-                        "[$providerName] Classification: NOT URGENT (Skipped) from '${msg.senderName}'",
+                    TraceLogger.log(
+                        traceId,
+                        "Classifier",
+                        "Candidate #$index (KeyHash: $keyHash, Len: ${msg.fullText.length}): IsUrgent=${classification.isUrgent}, Signal=${classification.matchedSignal}",
                     )
+
+                    if (classification.isUrgent) {
+                        try {
+                            val capturedTime = System.currentTimeMillis()
+                            val expiresTime = if (config.retentionDays > 0) {
+                                capturedTime + (config.retentionDays.toLong() * 24 * 60 * 60 * 1000L)
+                            } else {
+                                null
+                            }
+                            
+                            val msgToInsert = msg.copy(
+                                capturedAtMillis = capturedTime,
+                                expiresAtMillis = expiresTime
+                            )
+                            
+                            val insertedId = dao.insertMessage(msgToInsert)
+                            if (insertedId != -1L) {
+                                TraceLogger.log(traceId, "Database", "INSERT SUCCESS (KeyHash: $keyHash) ➔ New Row ID: $insertedId")
+                                val savedMessage = msgToInsert.copy(id = insertedId)
+                                AlertManager.triggerUrgentAlert(applicationContext, savedMessage)
+                            } else {
+                                TraceLogger.log(traceId, "Database", "INSERT IGNORED (KeyHash: $keyHash) ➔ Duplicate message already exists in Room.")
+                            }
+                        } catch (e: Exception) {
+                            TraceLogger.log(traceId, "DatabaseError", "Failed to insert message (KeyHash: $keyHash): ${e.message}")
+                        }
+                    }
                 }
+            } catch (_: com.soumyadip.haykeye.security.DatabaseLockedException) {
+                TraceLogger.log(traceId, "Security", "Database is securely locked (Direct Boot/Screen Lock). Message queued or ignored gracefully.")
+                Log.w(TAG, "Database is locked. Cannot save message right now.")
+            } catch (e: Exception) {
+                TraceLogger.log(traceId, "PipelineError", "Unhandled exception in notification pipeline: ${e.message}")
             }
         }
     }
@@ -146,12 +178,10 @@ class NotificationListener : NotificationListenerService() {
             private set
 
         fun requestReconnect(context: Context) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                try {
-                    requestRebind(ComponentName(context, NotificationListener::class.java))
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to request manual rebind: ${e.message}")
-                }
+            try {
+                requestRebind(ComponentName(context, NotificationListener::class.java))
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to request manual rebind: ${e.message}")
             }
         }
 
