@@ -346,7 +346,7 @@ private fun HeaderBar(
                 modifier = Modifier.weight(1f, fill = false),
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.app_logo),
+                    painter = painterResource(id = R.drawable.haykeye_launcher_preview),
                     contentDescription = "Haykeye Logo",
                     modifier = Modifier
                         .size(42.dp)
