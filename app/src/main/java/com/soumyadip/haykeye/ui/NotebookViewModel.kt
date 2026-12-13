@@ -12,11 +12,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import com.soumyadip.haykeye.data.UrgentMessageDao
 import com.soumyadip.haykeye.security.DatabaseLockedException
+import com.soumyadip.haykeye.security.KeyPermanentlyLostException
 
 class NotebookViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isDatabaseLocked = MutableStateFlow(false)
     val isDatabaseLocked: StateFlow<Boolean> = _isDatabaseLocked.asStateFlow()
+
+    private val _isKeyPermanentlyLost = MutableStateFlow(false)
+    val isKeyPermanentlyLost: StateFlow<Boolean> = _isKeyPermanentlyLost.asStateFlow()
 
     private val _messages = MutableStateFlow<List<UrgentMessage>>(emptyList())
     val messages: StateFlow<List<UrgentMessage>> = _messages.asStateFlow()
@@ -33,23 +37,32 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             try {
                 val dao = AppDatabase.getDatabase(getApplication()).urgentMessageDao()
                 _isDatabaseLocked.value = false
+                _isKeyPermanentlyLost.value = false
                 dao.getAllMessages().collect {
                     _messages.value = it
                 }
             } catch (_: DatabaseLockedException) {
                 _isDatabaseLocked.value = true
+            } catch (_: KeyPermanentlyLostException) {
+                _isKeyPermanentlyLost.value = true
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
     }
 
+    fun retryLoadDatabase() {
+        loadDatabase()
+    }
+
     private suspend fun withDao(block: suspend (UrgentMessageDao) -> Unit) {
         try {
             val dao = AppDatabase.getDatabase(getApplication()).urgentMessageDao()
             block(dao)
-        } catch (e: DatabaseLockedException) {
+        } catch (_: DatabaseLockedException) {
             _isDatabaseLocked.value = true
+        } catch (_: KeyPermanentlyLostException) {
+            _isKeyPermanentlyLost.value = true
         } catch (e: Exception) {
             e.printStackTrace()
         }

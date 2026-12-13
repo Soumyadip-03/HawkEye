@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
                         if (event == Lifecycle.Event.ON_RESUME) {
                             isAccessGranted = isNotificationListenerEnabled(context)
                             hasPostNotificationPermission = checkPostNotificationPermission(context)
+                            notebookViewModel.retryLoadDatabase()
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)

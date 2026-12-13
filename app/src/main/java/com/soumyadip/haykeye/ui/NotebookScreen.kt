@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -51,9 +52,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.soumyadip.haykeye.R
@@ -98,21 +99,22 @@ fun NotebookScreen(
 
     val allMessages by viewModel.messages.collectAsState()
     val isDatabaseLocked by viewModel.isDatabaseLocked.collectAsState()
+    val isKeyPermanentlyLost by viewModel.isKeyPermanentlyLost.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     var selectedTab by remember { mutableStateOf(ProviderTab.ALL) }
     var showClearReadDialog by remember { mutableStateOf(value = false) }
 
     val filteredMessages = remember(allMessages, selectedTab, searchQuery) {
-        allMessages.filter {
-            val matchesTab = selectedTab.matches(it.provider)
+        allMessages.filter { msg ->
+            val matchesTab = selectedTab.matches(msg.provider)
             val matchesSearch = if (searchQuery.isBlank()) {
                 true
             } else {
                 val q = searchQuery.trim().lowercase()
-                it.senderName.lowercase().contains(q) ||
-                        (it.groupName?.lowercase()?.contains(q) == true) ||
-                        it.preview.lowercase().contains(q) ||
-                        it.fullText.lowercase().contains(q)
+                msg.senderName.lowercase().contains(q) ||
+                        (msg.groupName?.lowercase()?.contains(q) == true) ||
+                        msg.preview.lowercase().contains(q) ||
+                        msg.fullText.lowercase().contains(q)
             }
             matchesTab && matchesSearch
         }
@@ -146,6 +148,34 @@ fun NotebookScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
+        if (isKeyPermanentlyLost) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = "Key Permanently Lost",
+                        modifier = Modifier.size(64.dp),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        "Encryption Key Lost",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "Your OS has permanently invalidated the master encryption key.\n" +
+                                "To recover, you must perform a backup restore or clear app data.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            return@Column
+        }
+
         if (isDatabaseLocked) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -165,8 +195,13 @@ fun NotebookScreen(
                     Text(
                         "Please unlock your phone to view messages.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
                     )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(onClick = { viewModel.retryLoadDatabase() }) {
+                        Text("Retry")
+                    }
                 }
             }
             return@Column
@@ -179,12 +214,13 @@ fun NotebookScreen(
             onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
             onRequestPostNotificationPermission = onRequestPostNotificationPermission,
             onOpenSettingsScreen = onOpenSettingsScreen,
-            onClearReadClicked = { showClearReadDialog = true }
-        ) {
-            val updated = config.copy(isListeningEnabled = !config.isListeningEnabled)
-            config = updated
-            configRepo.saveConfig(updated)
-        }
+            onClearReadClicked = { showClearReadDialog = true },
+            onToggleListeningEnabled = {
+                val updated = config.copy(isListeningEnabled = !config.isListeningEnabled)
+                config = updated
+                configRepo.saveConfig(updated)
+            },
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 

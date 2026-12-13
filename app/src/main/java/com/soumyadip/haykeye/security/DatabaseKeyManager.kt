@@ -2,11 +2,13 @@ package com.soumyadip.haykeye.security
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.util.Base64
 import android.util.Log
 import java.security.SecureRandom
 
 class DatabaseLockedException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class KeyPermanentlyLostException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 class DatabaseKeyManager(
     private val context: Context,
@@ -27,6 +29,9 @@ class DatabaseKeyManager(
             val iv = Base64.decode(ivBase64, Base64.NO_WRAP)
             try {
                 return keystoreManager.decryptPassphrase(encryptedData, iv)
+            } catch (e: KeyPermanentlyInvalidatedException) {
+                Log.e(TAG, "Master key permanently invalidated by OS: ${e.message}")
+                throw KeyPermanentlyLostException("Master key permanently invalidated by OS.", e)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to decrypt existing database passphrase from Keystore: ${e.message}")
                 throw DatabaseLockedException("Database encryption passphrase cannot be decrypted. Key material may be corrupted, or Keystore is locked.", e)
@@ -38,7 +43,7 @@ class DatabaseKeyManager(
         // the DefaultDatabaseErrorHandler to permanently delete the user's database.
         val dbFile = context.getDatabasePath("haykeye_database")
         if (dbFile.exists() && dbFile.length() > 0L) {
-            throw DatabaseLockedException("Fatal safety check: The database exists, but the encryption passphrase is missing from SharedPreferences. Generating a new key is blocked to prevent data loss.")
+            throw KeyPermanentlyLostException("Fatal safety check: The database exists, but the encryption passphrase is missing from SharedPreferences. Generating a new key is blocked to prevent data loss.")
         }
 
         // Generate a new 256-bit (32 byte) secure random passphrase
