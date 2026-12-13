@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Haykeye"
+rootProject.name = "HawkEye"
 include(":app")
  

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <!-- Exclude encrypted database and Keystore-dependent security preferences from cloud backup -->
-    <exclude domain="database" path="haykeye_database" />
-    <exclude domain="sharedpref" path="haykeye_security_prefs.xml" />
+    <exclude domain="database" path="hawkeye_database" />
+    <exclude domain="sharedpref" path="hawkeye_security_prefs.xml" />
 </full-backup-content>

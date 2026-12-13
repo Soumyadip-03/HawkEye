@@ -1,6 +1,6 @@
-# 🏗️ Haykeye Architecture & System Design
+# 🏗️ HawkEye Architecture & System Design
 
-Haykeye follows a reactive, local-first architecture built with modern Android development practices, Jetpack Compose, Room, SQLCipher, and Kotlin Coroutines.
+HawkEye follows a reactive, local-first architecture built with modern Android development practices, Jetpack Compose, Room, SQLCipher, and Kotlin Coroutines.
 
 ---
 
@@ -20,7 +20,7 @@ flowchart TD
 
     subgraph Security_Layer ["Security & Key Management"]
         KS["KeystoreManager.kt<br/>(Android KeyStore AES-256-GCM)"]
-        KM["DatabaseKeyManager.kt<br/>(haykeye_security_prefs)"]
+        KM["DatabaseKeyManager.kt<br/>(hawkeye_security_prefs)"]
         DM["DatabaseMigrator.kt<br/>(Plaintext to SQLCipher)"]
     end
 
@@ -97,7 +97,7 @@ flowchart TD
 - Evaluates urgency against **Default Multilingual Keywords** (English, Bengali, Hindi, Banglish, Hinglish) using word boundary regex (`\b`).
 - Checks provider-scoped VIP Senders, VIP Groups, `@mention` metadata, text heuristics (`!!` & 70%+ uppercase text), and Per-Group Noise Control policies.
 
-### 4. Security & Encryption (`com.soumyadip.haykeye.security`)
+### 4. Security & Encryption (`com.soumyadip.hawkeye.security`)
 - **`KeystoreManager.kt`**: Generates a 256-bit AES master key in `AndroidKeyStore` and performs hardware-backed encryption/decryption.
 - **`DatabaseKeyManager.kt`**: Generates a 256-bit `SecureRandom` passphrase, encrypts it via `KeystoreManager`, and stores the ciphertext in private app preferences.
 - **`DatabaseMigrator.kt`**: Automatically migrates legacy plaintext databases into SQLCipher encrypted databases using `sqlcipher_export`.

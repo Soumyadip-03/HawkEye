@@ -5,17 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "com.soumyadip.haykeye"
-    compileSdk {
-        version = release(37)
-    }
+    namespace = "com.soumyadip.hawkeye"
+    compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.soumyadip.haykeye"
+        applicationId = "com.soumyadip.hawkeye"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -40,7 +38,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
-    implementation("androidx.compose.material:material-icons-extended")
+    implementation(libs.androidx.icons)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
@@ -52,7 +50,6 @@ dependencies {
     implementation(libs.work.runtime.ktx)
     implementation(libs.sqlcipher.android)
     testImplementation(libs.junit)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

@@ -1,6 +1,6 @@
 # 📸 Screenshots & Video Demonstration Guide
 
-This guide provides a checklist for capturing screenshots and recording a video demonstration of Haykeye for GitHub and portfolio presentations.
+This guide provides a checklist for capturing screenshots and recording a video demonstration of HawkEye for GitHub and portfolio presentations.
 
 ---
 
@@ -27,11 +27,11 @@ Place captured screenshots under `docs/screenshots/` with the file names below:
 ### Demo Sequence (60 Seconds):
 
 1. **0:00 - 0:10 | Setup & Status Check**
-   - Open Haykeye. Show top header bar with title, status badge (`🟢 Active`), search bar, and provider tabs.
+   - Open HawkEye. Show top header bar with title, status badge (`🟢 Active`), search bar, and provider tabs.
 
 2. **0:10 - 0:25 | Incoming Urgent Notification Capture & Ringtone Alert**
    - Send an urgent WhatsApp message from another phone: *"Emergency! Please call me ASAP!!"*.
-   - Show Haykeye playing the custom alert ringtone and adding the new message card to the notebook list.
+   - Show HawkEye playing the custom alert ringtone and adding the new message card to the notebook list.
 
 3. **0:25 - 0:40 | Card Expansion, Read Status & Search**
    - Tap the card to expand full text.
@@ -40,7 +40,7 @@ Place captured screenshots under `docs/screenshots/` with the file names below:
 
 4. **0:40 - 0:50 | Source App Navigation**
    - Tap the **"Open WhatsApp"** button.
-   - Watch Haykeye invoke the active notification `PendingIntent` and launch WhatsApp straight into that chat!
+   - Watch HawkEye invoke the active notification `PendingIntent` and launch WhatsApp straight into that chat!
 
 5. **0:50 - 1:00 | Settings & Encryption Status**
    - Tap **⚙️ Settings**.
