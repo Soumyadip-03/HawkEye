@@ -307,7 +307,39 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
+                        
+                        Text(
+                            text = "Backup & Restore",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Securely export your encrypted database or restore a previous backup. Keep your password safe!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { showBackupDialog = true },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Export Backup", style = MaterialTheme.typography.labelMedium)
+                            }
+                            Button(
+                                onClick = { showRestoreDialog = true },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Restore Data", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
 
                         OutlinedButton(
                             onClick = { showClearAllDialog = true },
