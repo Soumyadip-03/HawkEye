@@ -31,6 +31,18 @@ class ContactMappingRepository(context: Context) {
         }
     }
 
+    fun getAllMappings(): Map<String, String> {
+        val allEntries = prefs.all
+        val mappings = mutableMapOf<String, String>()
+        for ((key, value) in allEntries) {
+            if (key.startsWith(KEY_PREFIX_PHONE) && value is String) {
+                val senderName = key.removePrefix(KEY_PREFIX_PHONE)
+                mappings[senderName] = value
+            }
+        }
+        return mappings
+    }
+
     fun clearAllMappings() {
         prefs.edit().clear().apply()
     }

@@ -29,6 +29,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,6 +83,7 @@ fun SettingsScreen(
 
     var newSenderName by remember { mutableStateOf("") }
     var newPhoneNumber by remember { mutableStateOf("") }
+    var mappedContacts by remember { mutableStateOf(contactRepo.getAllMappings()) }
 
     LaunchedEffect(Unit) {
         dbSizeText = DatabaseSizeCalculator.calculateFormattedSize(context)
@@ -86,6 +91,68 @@ fun SettingsScreen(
 
     var showBackupDialog by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
+    var showMappingsDialog by remember { mutableStateOf(false) }
+
+    if (showMappingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showMappingsDialog = false },
+            title = { Text("Saved Contact Mappings", fontWeight = FontWeight.Bold) },
+            text = {
+                if (mappedContacts.isEmpty()) {
+                    Text(
+                        text = "No contact mappings saved yet.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        mappedContacts.forEach { (name, phone) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = phone,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        contactRepo.removeContactMapping(name)
+                                        mappedContacts = contactRepo.getAllMappings()
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Delete Mapping",
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMappingsDialog = false }) {
+                    Text("Close")
+                }
+            },
+        )
+    }
     
     if (showBackupDialog) {
         BackupDialog(
@@ -537,17 +604,30 @@ fun SettingsScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        Button(
-                            onClick = {
-                                if (newSenderName.isNotBlank() && newPhoneNumber.isNotBlank()) {
-                                    contactRepo.saveContactMapping(newSenderName, newPhoneNumber)
-                                    newSenderName = ""
-                                    newPhoneNumber = ""
-                                }
-                            },
-                            modifier = Modifier.align(Alignment.End),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Save Mapping")
+                            OutlinedButton(
+                                onClick = { showMappingsDialog = true },
+                            ) {
+                                Text("Show List")
+                            }
+
+                            Button(
+                                onClick = {
+                                    if (newSenderName.isNotBlank() && newPhoneNumber.isNotBlank()) {
+                                        contactRepo.saveContactMapping(newSenderName, newPhoneNumber)
+                                        mappedContacts = contactRepo.getAllMappings()
+                                        newSenderName = ""
+                                        newPhoneNumber = ""
+                                        Toast.makeText(context, "Mapping saved", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                            ) {
+                                Text("Save Mapping")
+                            }
                         }
                     }
                 }
